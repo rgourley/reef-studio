@@ -26,6 +26,16 @@ index.html?tank=home&view=showcase        start the showcase tour right away
 
 `tank` is `nano`, `home`, `large` or `exhibit`. `view` is `showcase`, `front`, `corner`, `inside`, `swim` or `follow`. The **Copy link** button in the side panel builds one of these for the reef you are looking at.
 
+## Screensaver
+
+Add `?saver` to the address and the reef becomes a screensaver: the showcase tour with no menus, cursor or sound, a new tank and reef every 8 minutes (`?saver=3` for every 3), and 30 frames a second when a laptop is on battery. Open [rgourley.github.io/reef-studio/?saver](https://rgourley.github.io/reef-studio/?saver) and press F11 for full screen.
+
+**Windows.** `npm run build:scr` builds `dist/ReefStudio.scr` with the reef inside, using the C# compiler that comes with Windows. Right-click it and choose **Install**, or copy it to `C:\Windows\System32`, then pick **Reef Studio** in the screen saver settings. It shows the reef in Microsoft Edge, full screen; any key, click or mouse movement ends it.
+
+**Mac.** On a Mac with the Xcode command line tools, `npm run build` then `sh screensaver/mac/build.sh` builds `dist/Reef Studio.saver`. Double-click it to install. Or use the free [WebViewScreenSaver](https://github.com/liquidx/webviewscreensaver) with the `?saver` link above.
+
+Both need an internet connection the first time, to load three.js.
+
 ## What's in it
 
 - **Four tank sizes.** A 24 gallon nano cube, a 300 gallon home tank, a 1,000 gallon display, and a **public exhibit** with a 9 metre window onto a reef wall that you view from the gallery. The side panel also has presets from 24 to 3,000 gallons and sliders for any size in between.
@@ -130,6 +140,7 @@ npm run serve       # serves this folder at http://localhost:8781
 | `index.html` | The packed page the build writes. Open this one, or publish it. |
 | `scripts/build.mjs` | The build: minifies, packs and writes `index.html`. |
 | `scripts/smoke.mjs` | `npm run test:smoke` loads both pages in Chrome and checks for console errors. |
+| `scripts/build-scr.mjs`, `screensaver/` | The Windows and Mac screensavers (see Screensaver above). |
 | `serve.py` | A tiny no-cache static server for local work. |
 | `.github/screenshots/` | The pictures in this README. |
 
