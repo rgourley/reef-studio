@@ -14,3 +14,4 @@ addons/
 critic/
 !og.jpg
 dist/
+.cache/

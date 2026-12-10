@@ -28,9 +28,9 @@ index.html?tank=home&view=showcase        start the showcase tour right away
 
 ## Screensaver
 
-Add `?saver` to the address and the reef becomes a screensaver: the showcase tour with no menus, cursor or sound, a new tank and reef every 8 minutes (`?saver=3` for every 3), and 30 frames a second when a laptop is on battery. Open [rgourley.github.io/reef-studio/?saver](https://rgourley.github.io/reef-studio/?saver) and press F11 for full screen.
+Add `?saver` to the address and the reef becomes a screensaver: the showcase tour in the large tank with no menus, cursor or sound, a new reef every 8 minutes (`?saver=3` for every 3), at most 60 frames a second (30 on a laptop on battery). **R** grows a new reef now and **S** shows the stats. Open [rgourley.github.io/reef-studio/?saver](https://rgourley.github.io/reef-studio/?saver) and press F11 for full screen.
 
-**Windows.** `npm run build:scr` builds `dist/ReefStudio.scr` with the reef inside, using the C# compiler that comes with Windows. Right-click it and choose **Install**, or copy it to `C:\Windows\System32`, then pick **Reef Studio** in the screen saver settings. It shows the reef in Microsoft Edge, full screen; any key, click or mouse movement ends it.
+**Windows.** `npm run build:scr` builds `dist/ReefStudio.scr`, one file with the reef inside, using the C# compiler that comes with Windows. It draws the reef in its own window with WebView2, the Edge engine built into Windows 11; the first build downloads Microsoft's WebView2 package (about 10 MB) from nuget.org. Right-click the .scr and choose **Install**, then pick **Reef Studio** in the screen saver settings. **R** for a new reef, **S** for CPU, GPU and frame stats; Esc, any other key, a click or moving the mouse ends it.
 
 **Mac.** On a Mac with the Xcode command line tools, `npm run build` then `sh screensaver/mac/build.sh` builds `dist/Reef Studio.saver`. Double-click it to install. Or use the free [WebViewScreenSaver](https://github.com/liquidx/webviewscreensaver) with the `?saver` link above.
 

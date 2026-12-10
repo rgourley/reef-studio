@@ -88,7 +88,7 @@
   #ltitle{font-size:clamp(26px,3.6vw,44px);font-weight:800;color:#eef6fa}
   #lfact{font-size:clamp(20px,2.9vw,28px);line-height:1.45;color:#eef6fa;letter-spacing:0;min-height:3em;text-shadow:0 1px 3px #000}
   #hint{position:fixed;right:12px;bottom:10px;color:var(--dim);font-size:12px;background:var(--panel);padding:6px 10px;border-radius:8px;border:1px solid var(--line)}
-  body.saver #ui,body.saver #hint,body.saver #mbtn,body.saver #stab,body.saver #hud,body.saver #start{display:none!important}body.saver,body.saver canvas{cursor:none}
+  body.saver #ui,body.saver #hint,body.saver #mbtn,body.saver #stab,body.saver #thint,body.saver #start{display:none!important}body.saver #hud{left:16px;bottom:16px}body.saver,body.saver canvas{cursor:none}
   #ui.collapsed{display:none}#ui.collapsed~#stab{display:block}body.menu #stab{display:none!important}
   #ui .cred{position:sticky;bottom:0;display:flex;justify-content:space-between;padding:9px 12px 7px;font-size:11px;color:var(--dim);background:#0c121a;border-top:1px solid var(--line)}
   #ui #body{padding-bottom:10px}
@@ -2179,7 +2179,8 @@ $('clink').onclick=()=>{const i=TK.findIndex(t=>t[2]==P.W&&t[3]==P.D&&t[4]==P.H)
   navigator.clipboard?navigator.clipboard.writeText(u).then(ok,fb):fb();};
 $('snap').onclick=()=>{render();const a=document.createElement('a');a.href=renderer.domElement.toDataURL('image/png');a.download=`reef-${P.seed}.png`;a.click();};
 addEventListener('keydown',e=>{
-  if(SAVER||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(SAVER){if(!window.chrome?.webview&&!e.repeat)svKey(e.key.toLowerCase());return;}
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
   const K=e.key.toLowerCase();if(K==='escape'&&ready)menu?go():openMenu();if(K==='m')setMute(!muted);if(menu)return;
   if(K==='f')$('hud').style.display=(hud=!hud)?'block':'none';
   const v=['front','corner','top','inside','tour','swim','follow'][parseInt(e.key)-1];if(v)setView(v);
@@ -2254,8 +2255,8 @@ const Q=location.search,AUTO=(navigator.webdriver||/[?&]auto\b/.test(Q))&&!/[?&]
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem('reef.'+k);v===null?localStorage.removeItem('reef.'+k):localStorage.setItem('reef.'+k,v);}catch(e){}return null;};
 const TN=['nano','home','large','exhibit'],QP=new URLSearchParams(Q),QI=TN.indexOf((QP.get('tank')||'').toLowerCase()),QS=parseInt(QP.get('seed')),QW=(QP.get('view')||'').toLowerCase(),QV=QW==='showcase'?'tour':['front','corner','top','inside','swim','follow'].includes(QW)?QW:'',GO=!AUTO&&(/[?&]go(=|&|$)/.test(Q)||QW==='showcase');   // direct links: ?tank=nano|home|large|exhibit &seed=N &view=showcase|front|corner|inside|swim|follow &go=1
 if(QS>0)P.seed=QS;
-// ?saver[=minutes]: screensaver. The showcase with no panel, menu, cursor or sound (30 frames a second on battery), and a new tank and reef every few minutes (default 8)
-const SAVER=!AUTO&&/[?&]saver\b/.test(Q),SVM=Math.max(1,parseFloat(QP.get('saver'))||8),svTank=()=>[1,1,2,2,3,3,0][(Math.random()*7)|0];
+// ?saver[=minutes]: screensaver. The showcase with no panel, menu, cursor or sound (60 frames a second, 30 on battery), and a new reef in the large tank every few minutes (default 8)
+const SAVER=!AUTO&&/[?&]saver\b/.test(Q),SVM=Math.max(1,parseFloat(QP.get('saver'))||8),svTank=()=>2;   // the large tank: the exhibit is too heavy to leave running
 if(SAVER){document.body.classList.add('saver');if(!(QS>0))P.seed=1+(Math.random()*99999|0);}
 const TK=[['Nano','45 cm cube · 24 gal',0.45,0.45,0.45],['Home','300 gal · 2.4 × 0.75 × 0.65 m',2.4,0.75,0.65],['Large','1,000 gal · 3.6 × 1.2 × 0.9 m',3.6,1.2,0.9],['Public exhibit','9 m window on a reef wall',9,5.5,4.5]];
 let dslow=0,dfast=0,ddown=false,look=false,lk=null,dirty=false,menu=!AUTO,ready=false,going=false,hud=false,pscale=1,pceil=1,pwait=0,best=99,fAcc=0,fN=0,fMax=0,fLast=0,AC=null,AM=null,muted=LS('snd')==='0',nearT=0,tp=null;
@@ -2267,7 +2268,8 @@ function gpuGuess(){let r='';try{const g=renderer.getContext(),e=g.getExtension(
   if(/apple gpu/i.test(r))return TOUCH?'med':'high';
   if(/iris|radeon|adreno|mali|apple/i.test(r))return 'med';
   return null;}
-if(!AUTO){const m=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8;let d=LS('detail')||gpuGuess()||(m<=4||c<=4?'low':TOUCH||m<8||c<8?'med':'high');
+if(SAVER){const m=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8;P.detail=gpuGuess()||(m<=4||c<=4?'low':m<8||c<8?'med':'high');}   // a screensaver is often closed while loading: no saved level, no step down
+else if(!AUTO){const m=navigator.deviceMemory||8,c=navigator.hardwareConcurrency||8;let d=LS('detail')||gpuGuess()||(m<=4||c<=4?'low':TOUCH||m<8||c<8?'med':'high');
   if(LS('loading'))d=DL[Math.max(0,DL.indexOf(d)-1)];   // the last visit never finished loading: start one level lower
   P.detail=DL.includes(d)?d:'med';LS('detail',P.detail);LS('loading',null);}
 // auto: false once the visitor picks a level themselves; then the page never changes it
@@ -2282,11 +2284,14 @@ function go(mode){audioStart();
   if(ready&&!dirty)return fin();if(going)return;going=true;LS('loading','1');ST.classList.add('hide');LD.classList.remove('hide');newFact();   // first entry, or a different tank was picked in the menu: grow the reef behind the loading screen
   requestAnimationFrame(()=>setTimeout(()=>{stopSwim();build();setView('front');const first=!ready;going=dirty=false;ready=true;window.__ok=1;ST.classList.remove('first');$('enter').textContent='Back to the reef';LD.classList.add('hide');if(first)tick();fin();setTimeout(()=>LS('loading',null),2500);},650));}
 // screensaver tank change: fade to black, grow a new reef, carry on with the tour (nothing is remembered for the next visit)
-let svLast=0,svCap=false;
+let svLast=0,svCap=false,svBusy=false,svSys='';
+// R: a new tank and reef now. S: the stats box. The Windows screensaver calls these, and sends CPU and GPU use through __sys
+function svKey(k){if(k==='r')svSwap();else if(k==='s')$('hud').style.display=(hud=!hud)?'block':'none';}
+window.__saver=svKey;window.__sys=(c,g)=>{svSys=`CPU ${c}%   GPU ${g}%`;};
 if(SAVER&&navigator.getBattery)navigator.getBattery().then(b=>{const f=()=>{svCap=!b.charging;};f();b.addEventListener('chargingchange',f);}).catch(()=>{});
 function svPick(i){[P.W,P.D,P.H]=TK[i].slice(2);P.exh=i==3;}
-function svSwap(){const fd=$('fade');tour=false;fd.style.transition='opacity 1.5s';fd.style.opacity=1;
-  setTimeout(()=>{svPick(svTank());P.seed=1+(Math.random()*99999|0);build();setView('tour');fd.style.transition='';},1700);}
+function svSwap(){if(svBusy)return;svBusy=true;const fd=$('fade');tour=false;fd.style.transition='opacity 1.5s';fd.style.opacity=1;
+  setTimeout(()=>{svPick(svTank());P.seed=1+(Math.random()*99999|0);build();setView('tour');fd.style.transition='';svBusy=false;},1700);}
 function openMenu(){if(AUTO||menu||!ready)return;menu=true;stopSwim();document.body.classList.add('menu');ST.classList.remove('hide');}
 $('enter').onclick=()=>{go(QV&&!ready?QV:'');};$('sshow').onclick=()=>go('tour');$('stab').onclick=()=>{document.body.classList.toggle('peek',tour);$('ui').classList.remove('collapsed');};   // during the showcase the tab opens the panel without stopping it
 // the wheel: steps along the view when looking around (same clamps as walking), ends a tour, does nothing while swimming; in orbit it zooms about a target kept at a sensible distance
@@ -2301,7 +2306,7 @@ $('keys').innerHTML=TOUCH?'<b>Look</b> drag to orbit · pinch to zoom<br><b>Swim
 // frame statistics and adaptive pixel ratio
 renderer.info.autoReset=false;
 function frameStats(){const n=performance.now(),f=n-fLast;fLast=n;fAcc+=f;fN++;fMax=Math.max(fMax,f);if(fAcc<500)return;const a=fAcc/fN,i=renderer.info.render,c=renderer.domElement,ok=fMax<250;fAcc=fN=fMax=0;
-  if(hud)$('hud').textContent=`${(1000/a).toFixed(0)} fps   ${a.toFixed(1)} ms\n${i.calls} draw calls   ${(i.triangles/1e6).toFixed(2)} M triangles\n${c.width} × ${c.height}   detail ${P.detail}${pscale<1?'   scale '+pscale.toFixed(1):''}`;
+  if(hud)$('hud').textContent=(svSys?svSys+'\n':'')+`${(1000/a).toFixed(0)} fps   ${a.toFixed(1)} ms\n${i.calls} draw calls   ${(i.triangles/1e6).toFixed(2)} M triangles\n${c.width} × ${c.height}   detail ${P.detail}${pscale<1?'   scale '+pscale.toFixed(1):''}`;
   if(AUTO||!ok||document.hidden)return;best=Math.min(best,a);const tg=svCap?36:Math.max(17.5,Math.min(best*1.3,30));   // relative to the best frame seen, but never accept worse than about 30 mspwait-=0.5;
   const auto=!LS('dmanual')&&!tour&&!menu,i2=DL.indexOf(P.detail);
   // still slow at half resolution for 4 s: one detail level down (remembered for the next visit)
@@ -2354,7 +2359,7 @@ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();w
 
 function tick(){
   requestAnimationFrame(tick);
-  if(svCap){const n=performance.now();if(n-svLast<30)return;svLast=n;}   // screensaver on battery: 30 frames a second to save power
+  if(SAVER){const n=performance.now();if(n-svLast<(svCap?30:14))return;svLast=n;}   // screensaver: at most 60 frames a second (30 on battery); nobody needs more and the GPU stays cool
   if(frozen){clock.getDelta();return;}
   const dt=Math.min(clock.getDelta(),0.05);time+=dt;U.uTime.value=time;
   if(AM&&T&&(nearT-=dt)<0){nearT=0.2;const c=camera.position,d=Math.hypot(Math.max(Math.abs(c.x)-T.W/2,0),Math.max(c.y-T.H,-c.y,0),Math.max(Math.abs(c.z)-T.D/2,0));AM.near(1/(1+(d/Math.max(T.W,T.H))**1.6));}
