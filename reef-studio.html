@@ -1202,10 +1202,11 @@ for(const s of SPECIES){
   s.finMat=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5,transparent:true,depthWrite:false,side:THREE.DoubleSide}),{fluor:(s.fluor??0.04)*1.6,fish,fin:true});
   s.eyeMat=patch(new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:0.06,clearcoat:1,clearcoatRoughness:0.04}),{fish});
 }
-function fishGeometry(s){
+// lo: the far version, about a sixth of the triangles, drawn when the fish is under ~40 pixels long
+function fishGeometry(s,lo){
   const B=s.B,zOf=t=>-B*0.5+B*t,top=t=>crv(s.top,t)*B,bot=t=>crv(s.bot,t)*B,wid=t=>crv(s.wid,t)*B,o=[0,0,0];
   // ── body: lofted rings along the profile ──
-  const NL=120,NR=30,pos=[],col=[],uv=[],idx=[];
+  const NL=lo?40:120,NR=lo?14:30,pos=[],col=[],uv=[],idx=[];
   for(let i=0;i<=NL;i++){const t=i/NL,tp=top(t),bt=bot(t),w=wid(t),z=zOf(t);
     for(let j=0;j<NR;j++){const a=j/NR*Math.PI*2,sy=Math.cos(a),sx=Math.sin(a);
       pos.push(sx*w*(1-0.12*sy*sy),sy>=0?sy*tp:sy*bt,z);uv.push(t,sy);s.col('body',t,sy,o);
@@ -1221,7 +1222,7 @@ function fishGeometry(s){
   // ── fins: ribbons with rays, pleats and a scalloped edge ──
   const F={pos:[],col:[],fin:[],idx:[],base:[]};
   function strip(base,edge,rays,kind,part,n){
-    const m=7,start=F.pos.length/3;
+    const m=lo?3:7,start=F.pos.length/3;n=lo?Math.max(4,Math.round(n*0.35)):n;
     for(let i=0;i<=n;i++){const u=i/n,b=base(u),e=edge(u),scl=1-0.035*(0.5-0.5*Math.cos(2*Math.PI*u*rays));
       for(let j=0;j<=m;j++){const v=j/m,vv=v*scl,pleat=Math.sin(u*rays*Math.PI*2)*0.0035*B*v;
         F.pos.push(b.x+(e.x-b.x)*vv+pleat*(kind===2?0.3:1),b.y+(e.y-b.y)*vv,b.z+(e.z-b.z)*vv);F.fin.push(u*rays,v,kind);F.base.push(b.x,b.y,b.z);
@@ -1242,7 +1243,7 @@ function fishGeometry(s){
   // ── eyes: glossy, with iris + pupil ──
   const eyes=[],e=s.eye,ir=e.iris,iris=[lin(ir[0]),lin(ir[1]),lin(ir[2])],gold=[lin(0.85),lin(0.7),lin(0.35)];
   for(const side of[-1,1]){const t=e.t,y=e.y*top(t),xs=wid(t)*Math.sqrt(Math.max(0,1-e.y*e.y)),r=e.r*B;
-    let g=new THREE.SphereGeometry(r,18,14);g.deleteAttribute('uv');const p=g.attributes.position,c=new Float32Array(p.count*3);
+    let g=new THREE.SphereGeometry(r,lo?8:18,lo?6:14);g.deleteAttribute('uv');const p=g.attributes.position,c=new Float32Array(p.count*3);
     for(let k=0;k<p.count;k++){const nx=p.getX(k)/r*side;let cc;
       const skin=e.skin?e.skin.map(lin):[0.05,0.05,0.05];if(nx>0.9)cc=[0.004,0.004,0.006];else if(nx>0.84)cc=iris.map(v=>v*0.7);else if(nx>0.73)cc=iris;else if(nx>0.64)cc=gold;else cc=skin;
       c[k*3]=cc[0];c[k*3+1]=cc[1];c[k*3+2]=cc[2];}
@@ -1785,14 +1786,17 @@ function build(){
       let n=sp.host?(P.fish>0?anemones.length*2:0):sp.school?Math.round(sp.base*f):Math.round(sp.base*Math.pow(f,0.8));
       if(!sp.host&&!sp.school&&P.fish>0)n=Math.max(n,1);
       if(n<=0||Math.max(W,D)<({ytang:1.2,btang:1.5,anthias:0.9,mandarin:0.6}[sp.key]||0))continue;
-      const G=fishGeometry(sp);const ph=new Float32Array(n);for(let i=0;i<n;i++)ph[i]=R();
-      const aPh=new THREE.InstancedBufferAttribute(ph,1),aTu=new THREE.InstancedBufferAttribute(new Float32Array(n),1),aSp=new THREE.InstancedBufferAttribute(new Float32Array(n).fill(0.5),1);aTu.setUsage(THREE.DynamicDrawUsage);aSp.setUsage(THREE.DynamicDrawUsage);
-      const aFU=new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1),1);aFU.setUsage(THREE.DynamicDrawUsage);G.fins.setAttribute('aFinUp',aFU);
-      const ims=[[G.body,sp.mat,true],[G.fins,sp.finMat,false],[G.eyes,sp.eyeMat,false]].map(([g,m,cast],k)=>{
-        g.setAttribute('aPhase',aPh);g.setAttribute('aTurn',aTu);g.setAttribute('aSpeed',aSp);
-        const im=new THREE.InstancedMesh(g,m,n);im.castShadow=cast;im.frustumCulled=false;if(k===1)im.renderOrder=3;group.add(im);return im;});
-      const c=new THREE.Color();for(let i=0;i<n;i++){const k0=0.9+R()*0.18;c.setRGB(k0*(0.95+R()*0.1),k0*(0.95+R()*0.1),k0*(0.94+R()*0.1));ims[0].setColorAt(i,c);ims[1].setColorAt(i,c);}
-      const mesh={ims,turn:aTu,speed:aSp,finUp:aFU,sp,list:[]};fishMeshes.push(mesh);counts['f_'+sp.key]=n;
+      const ph=new Float32Array(n);for(let i=0;i<n;i++)ph[i]=R();
+      // two instanced sets per species, full and far; every frame each fish is written into one of them
+      const set=(G)=>{const at=(v)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(n).fill(v),1);a.setUsage(THREE.DynamicDrawUsage);return a;},aPh=at(0),aTu=at(0),aSp=at(0.5),aFU=at(1);G.fins.setAttribute('aFinUp',aFU);
+        const ims=[[G.body,sp.mat,true],[G.fins,sp.finMat,false],[G.eyes,sp.eyeMat,false]].map(([g,m,cast],k)=>{
+          g.setAttribute('aPhase',aPh);g.setAttribute('aTurn',aTu);g.setAttribute('aSpeed',aSp);
+          const im=new THREE.InstancedMesh(g,m,n);im.castShadow=cast;im.frustumCulled=false;if(k===1)im.renderOrder=3;group.add(im);return im;});
+        return {ims,ph:aPh,turn:aTu,speed:aSp,finUp:aFU};};
+      const near=set(fishGeometry(sp)),far=set(fishGeometry(sp,true)),fc=new Float32Array(n*3);
+      const c=new THREE.Color();for(let i=0;i<n;i++){const k0=0.9+R()*0.18;c.setRGB(k0*(0.95+R()*0.1),k0*(0.95+R()*0.1),k0*(0.94+R()*0.1));c.toArray(fc,i*3);for(const S of[near,far]){S.ims[0].setColorAt(i,c);S.ims[1].setColorAt(i,c);}}
+      for(const S of[near,far])for(const im of S.ims.slice(0,2))im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      const mesh={ims:[...near.ims,...far.ims],near,far,ph,fc,sp,list:[]};fishMeshes.push(mesh);counts['f_'+sp.key]=n;
       let grp=null;
       for(let i=0;i<n;i++){
         if(sp.school&&(i%9===0)){grp={tgt:V(),timer:0,sp,members:[]};fishGroups.push(grp);}
@@ -1977,10 +1981,20 @@ function updateFish(dt){
     const yaw=(px*f.fwd.z-pz*f.fwd.x)/Math.max(dt,1e-3);f.turn=lerp(f.turn,clamp(-yaw*0.6,-1,1),Math.min(1,dt*3));
     f.roll=lerp(f.roll,f.rollT,Math.min(1,dt*2));
   }
-  for(const mesh of fishMeshes){
+  writeFish();
+}
+// fish into their instance slots, each in the full or the far set by its length on screen
+const _fishCam=new THREE.Matrix4();
+function writeFish(){_fishCam.copy(camera.matrixWorld);
+  const foc=VH()/(2*Math.tan(camera.fov*Math.PI/360)),cp=camera.getWorldPosition(_lp);
+  for(const mesh of fishMeshes){const cnt=[0,0];
     mesh.list.forEach((f,i)=>{_dummy.position.copy(f.p);_dummy.lookAt(_tmp.copy(f.p).add(f.fwd));_dummy.rotateZ(f.turn*0.35+f.roll);
-      const s=f.size*f.scale;_dummy.scale.set(s,s,s);_dummy.updateMatrix();for(const im of mesh.ims)im.setMatrixAt(i,_dummy.matrix);mesh.turn.array[i]=f.turn+0.3*Math.sin(U.uTime.value*0.9+f.ph*12);mesh.speed.array[i]=lerp(mesh.speed.array[i],clamp(f.v.length()/f.sp.speed[1],0,1.6),0.1);const up=(f.mode==='graze'||f.mode==='chase'||f.chasedBy||Math.abs(f.turn)>0.35||f.v.length()<f.sp.speed[1]*0.55)?1:0.15;mesh.finUp.array[i]=lerp(mesh.finUp.array[i],up,0.04);});
-    for(const im of mesh.ims)im.instanceMatrix.needsUpdate=true;mesh.turn.needsUpdate=true;mesh.speed.needsUpdate=true;mesh.finUp.needsUpdate=true;
+      const s=f.size*f.scale;_dummy.scale.set(s,s,s);_dummy.updateMatrix();
+      const px=s*f.sp.B*foc/Math.max(1e-3,cp.distanceTo(f.p));f.lo=f.lo?px<44:px<36;const S=f.lo?mesh.far:mesh.near,j=cnt[f.lo?1:0]++;
+      for(const im of S.ims)im.setMatrixAt(j,_dummy.matrix);S.ph.array[j]=mesh.ph[i];S.ims[0].instanceColor.array.set(mesh.fc.subarray(i*3,i*3+3),j*3);S.ims[1].instanceColor.array.set(mesh.fc.subarray(i*3,i*3+3),j*3);
+      S.turn.array[j]=f.turn+0.3*Math.sin(U.uTime.value*0.9+f.ph*12);f.spd=lerp(f.spd??0.5,clamp(f.v.length()/f.sp.speed[1],0,1.6),0.1);S.speed.array[j]=f.spd;
+      const up=(f.mode==='graze'||f.mode==='chase'||f.chasedBy||Math.abs(f.turn)>0.35||f.v.length()<f.sp.speed[1]*0.55)?1:0.15;f.fu=lerp(f.fu??1,up,0.04);S.finUp.array[j]=f.fu;});
+    [mesh.near,mesh.far].forEach((S,k)=>{for(const im of S.ims){im.count=cnt[k];im.visible=cnt[k]>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}S.ph.needsUpdate=S.turn.needsUpdate=S.speed.needsUpdate=S.finUp.needsUpdate=true;});
   }
 }
 
@@ -2219,7 +2233,7 @@ function updateTour(dt){
 
 // ───────────────────────── loop ─────────────────────────
 const clock=new THREE.Clock();let time=0;
-function render(){ applyMicro(); applyCrewLod();if(T&&T.ex&&!swim.on){const p=camera.position;if(!(Math.abs(p.x)<T.W/2&&p.z<T.D/2&&p.y<T.H&&p.y>0)){const x=p.x,z=p.z,t=controls.target;p.z=clamp(p.z,T.D/2+T.gt+0.3,T.D/2+9);p.y=clamp(p.y,T.sandTop,T.H*0.7);p.x=clamp(p.x,-T.W/2+0.3,T.W/2-0.3);t.x+=p.x-x;t.z+=p.z-z;}} if(P.quality==='high')composer.render(); else renderer.render(scene,camera); }
+function render(){ applyMicro(); applyCrewLod(); if(frozen&&!camera.matrixWorld.equals(_fishCam))writeFish(); if(T&&T.ex&&!swim.on){const p=camera.position;if(!(Math.abs(p.x)<T.W/2&&p.z<T.D/2&&p.y<T.H&&p.y>0)){const x=p.x,z=p.z,t=controls.target;p.z=clamp(p.z,T.D/2+T.gt+0.3,T.D/2+9);p.y=clamp(p.y,T.sandTop,T.H*0.7);p.x=clamp(p.x,-T.W/2+0.3,T.W/2-0.3);t.x+=p.x-x;t.z+=p.z-z;}} if(P.quality==='high')composer.render(); else renderer.render(scene,camera); }
 let frozen=false;
 
 // ───────────────────────── page shell: start screen, menu, detail level, stats, sound, touch ─────────────────────────
