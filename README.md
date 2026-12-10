@@ -107,6 +107,15 @@ In the public exhibit, the size sliders and the background choice are hidden, be
 
 **Detail levels.** Low, Medium and High, on the start screen under Settings and in the side panel under Quality. The first visit picks one for your device, and if a visit ever fails to finish loading, the next one starts a level lower. The frame rate also adjusts the render resolution on the fly.
 
+**Speed.** The reef only does the work you can see:
+
+- Things far from the camera switch to simpler versions. That covers fish under about 40 pixels long, distant wall corals in the exhibit, the crabs, snails and shrimp, and the small detail on the rock (thinned out across the floor by distance).
+- The water-surface reflection uses a half-resolution copy of the rock, and is only drawn when the surface is on screen.
+- Shadows and the reflection are redrawn about 33 times a second rather than on every frame and every pass.
+- The page caps itself at 60 frames a second while you watch, and runs at full speed while you drag, zoom, swim or press keys.
+
+Together these made frames roughly 40–50% cheaper to draw, with the same picture. Add `?nocap` to the address to turn the frame cap off for measuring.
+
 ## How it works
 
 Everything is procedural. The rock is a noise-sculpted surface with a heightmap for the sand; corals are grown from small generators (branches, plates, polyps, tentacles) and scattered by rules; fish are built from a few profile curves per species and animated with steering behaviours; the water, caustics, light rays and fluorescence are shaders. The same seed always grows the same reef.
