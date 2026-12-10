@@ -16,7 +16,7 @@ const out = path.join(root, 'dist', 'ReefStudio.scr');
 execFileSync(csc, [
   '/nologo', '/target:winexe', '/optimize+', `/out:${out}`,
   `/resource:${path.join(root, 'index.html')},reef.html`,
-  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Management.dll',
   path.join(root, 'screensaver', 'windows', 'ReefSaver.cs'),
 ], { stdio: 'inherit' });
 console.log(`wrote ${path.relative(root, out)}  ${(fs.statSync(out).size / 1024).toFixed(1)} KB`);

@@ -103,7 +103,6 @@ static class ReefSaver
         t.Tick += (s, e) =>
         {
             if ((DateTime.UtcNow - start).TotalSeconds < 2.5) { AnyKey(); at = Cursor.Position; return; }
-            if (browser != null && browser.HasExited) { Quit(null); return; }
             Point p = Cursor.Position; int dx = p.X - at.X, dy = p.Y - at.Y;
             if (AnyKey() || dx * dx + dy * dy > 150) Quit(browser);
         };
@@ -111,12 +110,24 @@ static class ReefSaver
         Application.Run();
     }
 
+    static string CommandLine(int pid)
+    {
+        using (var q = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
+            foreach (System.Management.ManagementObject o in q.Get()) return (o["CommandLine"] as string) ?? "";
+        return "";
+    }
+
     static void Quit(Process browser)
     {
-        if (browser != null && !browser.HasExited)
+        // close every Edge process using the screensaver's own profile, not just the one we started (Edge hands off between processes)
+        try
         {
-            try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + browser.Id) { CreateNoWindow = true, UseShellExecute = false }).WaitForExit(3000); } catch { }
+            foreach (var e in Process.GetProcessesByName("msedge"))
+            {
+                try { if (CommandLine(e.Id).IndexOf(@"\ReefStudio\edge-profile", StringComparison.OrdinalIgnoreCase) >= 0) e.Kill(); } catch { }
+            }
         }
+        catch { }
         Cursor.Show();
         Application.Exit();
     }
