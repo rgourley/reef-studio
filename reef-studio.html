@@ -288,7 +288,11 @@ const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const srgb=(r,g,b)=>new THREE.Color().setRGB(r,g,b,THREE.SRGBColorSpace);
 const lin=c=>Math.pow(c,2.2);
-function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function mulberry32(a){const f=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};f.get=()=>a;f.set=v=>{a=v;};return f;}
+// LODK < 1 while a far copy of a coral is grown: tubes and blobs get fewer sides (they draw no random numbers, so the shape is the same)
+let LODK=1;const lsg=(n,m)=>LODK<1?Math.max(m,Math.round(n*LODK)):n;
+// grow2(R,make): make() twice from the same random draws (R and the colour jitter JR), full and far; both end where the full one left them
+function grow2(R,make){const a=R.get(),ja=JR.get(),full=make(),b=R.get(),jb=JR.get();R.set(a);JR.set(ja);LODK=0.65;let lo;try{lo=make();}finally{LODK=1;R.set(b);JR.set(jb);}return {full,lo};}
 const gauss=R=>(R()+R()+R()-1.5)/0.866;
 function shuffle(a,R){for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;const t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function pick(R,arr){return arr[(R()*arr.length)|0];}
@@ -322,7 +326,7 @@ function withAttrs(g, fn){
 }
 function tube(a,b,r0,r1,seg,c0,c1,s0=0,s1=0){
   const len=Math.max(a.distanceTo(b),1e-4);
-  let g=new THREE.CylinderGeometry(r1,r0,len,seg,1,false);
+  let g=new THREE.CylinderGeometry(r1,r0,len,lsg(seg,4),1,false);
   g.translate(0,len/2,0);
   g=withAttrs(g,(x,y,z,o)=>{const t=clamp(y/len,0,1);o[0]=c0.r+(c1.r-c0.r)*t;o[1]=c0.g+(c1.g-c0.g)*t;o[2]=c0.b+(c1.b-c0.b)*t;o[3]=s0+(s1-s0)*t;});
   _q.setFromUnitVectors(_up,_v.subVectors(b,a).normalize());
@@ -330,7 +334,7 @@ function tube(a,b,r0,r1,seg,c0,c1,s0=0,s1=0){
   return g;
 }
 function blob(c,rx,ry,rz,ws,hs,col,sway,rot){
-  let g=new THREE.SphereGeometry(1,ws,hs); g.scale(rx,ry,rz); if(rot) g.applyQuaternion(rot); g.translate(c.x,c.y,c.z);
+  let g=new THREE.SphereGeometry(1,lsg(ws,4),lsg(hs,3)); g.scale(rx,ry,rz); if(rot) g.applyQuaternion(rot); g.translate(c.x,c.y,c.z);
   return withAttrs(g,(x,y,z,o)=>{o[0]=col.r;o[1]=col.g;o[2]=col.b;o[3]=sway;});
 }
 function randPerp(d,R){const t=Math.abs(d.y)<0.9?_up:V(1,0,0);const p=V().crossVectors(d,t).normalize();p.applyAxisAngle(d,R()*Math.PI*2);return p;}
@@ -1332,6 +1336,11 @@ function crewFar(c){c.g.updateMatrixWorld(true);const gs=[];c.g.traverse(o=>{if(
   const parts=gs.map(g=>{for(const k of Object.keys(g.attributes))if(!keep.includes(k))g.deleteAttribute(k);return idx?g:g.index?g.toNonIndexed():g;});
   const m=new THREE.Mesh(mergeGeometries(parts),MAT.critter);m.castShadow=true;m.visible=false;c.near=[...c.g.children];c.g.add(m);c.far=m;c.isFar=false;}
 const _lp=V();
+// Exhibit wall colonies: each switches to its far copy when its trunk is under ~4 pixels in radius
+function applyCoralLod(){if(!T||!T.wallCorals)return;const f=VH()/(2*Math.tan(camera.fov*Math.PI/360)),cp=camera.getWorldPosition(_lp);
+  for(const w of T.wallCorals){let ch=!w.done;for(const q of w.mats){const far=q.r*f/Math.max(0.05,cp.distanceTo(q.p))<(q.f?4.6:4);if(far!==!!q.f){q.f=far;ch=true;}}
+    if(!ch)continue;w.done=true;let a=0,b=0;for(const q of w.mats)(q.f?w.imF:w.im).setMatrixAt(q.f?b++:a++,q.m);
+    w.im.count=a;w.imF.count=b;w.im.visible=a>0;w.imF.visible=b>0;w.im.instanceMatrix.needsUpdate=w.imF.instanceMatrix.needsUpdate=true;}}
 function applyCrewLod(){if(!T)return;const f=VH()/(2*Math.tan(camera.fov*Math.PI/360)),cp=camera.getWorldPosition(_lp);
   for(const c of crew){if(!c.far)continue;const px=c.size*2*f/Math.max(1e-3,cp.distanceTo(c.g.position)),tucked=c.body&&c.body.scale.x<0.95;
     const far=!tucked&&(c.isFar?px<28:px<22);if(far===c.isFar)continue;c.isFar=far;c.far.visible=far;for(const o of c.near)o.visible=!far;}}
@@ -1617,12 +1626,14 @@ function build(){
     placed.push({x,y,z,r,top:y+size*T0.hgt,t:tk});hmRaise(x,z,r*0.8,y+size*T0.hgt);made++;counts[typeKeys[ti]]=(counts[typeKeys[ti]]||0)+1;
   }
   // the exhibit's walls and ledges get many more colonies, as instances of a few corals built once
-  if(ex)for(const k of['bush','table','brain','gorg','toad','stag']){const T0=TYPES[k],s0=sc*0.25,gs=T0.make(s0).map(q=>q.g);
-    for(const g of gs)g.setAttribute('aGlow',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(0.6),1));
-    const im=new THREE.InstancedMesh(mergeGeometries(gs),MAT[k==='gorg'||k==='toad'?'soft':'hard'],30);let c=0;
+  T.wallCorals=[];
+  if(ex)for(const k of['bush','table','brain','gorg','toad','stag']){const T0=TYPES[k],s0=sc*0.25,G2=grow2(R,()=>T0.make(s0)),mk=(L)=>{const gs=L.map(q=>q.g);
+      for(const g of gs)g.setAttribute('aGlow',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(0.6),1));
+      const im=new THREE.InstancedMesh(mergeGeometries(gs),MAT[k==='gorg'||k==='toad'?'soft':'hard'],30);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;group.add(im);return im;};
+    const im=mk(G2.full),imF=mk(G2.lo),mats=[];let c=0;
     while(c<30&&ci<tops.length){const i=tops[ci++],s=(0.5+R()*0.7)*T0.size()/0.25,r=s*s0*T0.foot;if(NY[i]<0.5||RY[i]+s*s0*T0.hgt>surfY-0.1||!fits(RX[i],RY[i],RZ[i],r))continue;
-      _m.compose(_v.set(RX[i],RY[i]-0.03*s*s0,RZ[i]),_q.setFromAxisAngle(_up,R()*6.283),_s.set(s,s,s));im.setMatrixAt(c++,_m);placed.push({x:RX[i],y:RY[i],z:RZ[i],r,top:RY[i]+s*s0*T0.hgt,t:k});}
-    im.count=c;im.castShadow=im.receiveShadow=true;im.frustumCulled=false;group.add(im);}
+      _m.compose(_v.set(RX[i],RY[i]-0.03*s*s0,RZ[i]),_q.setFromAxisAngle(_up,R()*6.283),_s.set(s,s,s));im.setMatrixAt(c++,_m);mats.push({m:_m.clone(),p:V(RX[i],RY[i],RZ[i]),r:s*s0*0.045});placed.push({x:RX[i],y:RY[i],z:RZ[i],r,top:RY[i]+s*s0*T0.hgt,t:k});}
+    im.count=c;imF.count=0;imF.visible=false;T.wallCorals.push({im,imF,mats});}
   // montipora plates on vertical rock faces
   const nSide=Math.round(eff*18*P.coral*SS.side);let ms=0;
   for(let k=0;k<nSide*60&&ms<nSide&&rockVerts;k++){
@@ -2233,7 +2244,7 @@ function updateTour(dt){
 
 // ───────────────────────── loop ─────────────────────────
 const clock=new THREE.Clock();let time=0;
-function render(){ applyMicro(); applyCrewLod(); if(frozen&&!camera.matrixWorld.equals(_fishCam))writeFish(); if(T&&T.ex&&!swim.on){const p=camera.position;if(!(Math.abs(p.x)<T.W/2&&p.z<T.D/2&&p.y<T.H&&p.y>0)){const x=p.x,z=p.z,t=controls.target;p.z=clamp(p.z,T.D/2+T.gt+0.3,T.D/2+9);p.y=clamp(p.y,T.sandTop,T.H*0.7);p.x=clamp(p.x,-T.W/2+0.3,T.W/2-0.3);t.x+=p.x-x;t.z+=p.z-z;}} if(P.quality==='high')composer.render(); else renderer.render(scene,camera); }
+function render(){ applyMicro(); applyCrewLod(); applyCoralLod(); if(frozen&&!camera.matrixWorld.equals(_fishCam))writeFish(); if(T&&T.ex&&!swim.on){const p=camera.position;if(!(Math.abs(p.x)<T.W/2&&p.z<T.D/2&&p.y<T.H&&p.y>0)){const x=p.x,z=p.z,t=controls.target;p.z=clamp(p.z,T.D/2+T.gt+0.3,T.D/2+9);p.y=clamp(p.y,T.sandTop,T.H*0.7);p.x=clamp(p.x,-T.W/2+0.3,T.W/2-0.3);t.x+=p.x-x;t.z+=p.z-z;}} if(P.quality==='high')composer.render(); else renderer.render(scene,camera); }
 let frozen=false;
 
 // ───────────────────────── page shell: start screen, menu, detail level, stats, sound, touch ─────────────────────────
